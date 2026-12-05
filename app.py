@@ -1,9 +1,14 @@
 ﻿import streamlit as st
+import html as _html
 import json, hashlib, datetime
 from analyzer import analyze_code
 from ai_analyzer import analyze_ai_threat
 from redteam_analyzer import analyze_redteam
 from report_generator import generate_malware_pdf, generate_redteam_pdf, generate_ai_pdf
+
+
+def _esc(val) -> str:
+    return _html.escape(str(val if val is not None else ""), quote=True)
 
 st.set_page_config(page_title="DarkDecoder", page_icon="💀", layout="wide", initial_sidebar_state="expanded")
 
@@ -142,8 +147,8 @@ with st.sidebar:
                 c = "#ff2020" if s>=8 else "#ff8800" if s>=6 else "#ffe600" if s>=4 else "#00ff41"
                 st.markdown(f"""
                 <div style="border-left:2px solid {c};padding:0.3rem 0.6rem;margin-bottom:0.35rem;background:#000d03">
-                  <div style="color:{c};font-size:0.74rem">[{s}/10] {h.get('label','Unknown')[:28]}</div>
-                  <div style="color:#00ff4135;font-size:0.62rem">{h['timestamp']}</div>
+                  <div style="color:{c};font-size:0.74rem">[{_esc(s)}/10] {_esc(str(h.get('label','Unknown'))[:28])}</div>
+                  <div style="color:#00ff4135;font-size:0.62rem">{_esc(h['timestamp'])}</div>
                 </div>""", unsafe_allow_html=True)
 
     if total_scans > 0:
@@ -206,9 +211,11 @@ def render_timeline(timeline, accent="#00ff41"):
     cols = st.columns(n)
     for i, (col, step) in enumerate(zip(cols, steps)):
         with col:
-            tid = step.get("technique_id", "")
-            phase = step.get("phase", "")
-            action = step.get("action", "")
+            tid = _esc(step.get("technique_id", ""))
+            phase = _esc(str(step.get("phase", ""))[:18])
+            raw_action = str(step.get("action", ""))
+            action_snip = _esc(raw_action[:60]) + ("..." if len(raw_action) > 60 else "")
+            step_num = _esc(step.get("step", i + 1))
             is_last = i == n - 1
             connector = "" if is_last else "→"
             st.markdown(f"""
@@ -217,17 +224,17 @@ def render_timeline(timeline, accent="#00ff41"):
                           color:#000;font-family:'Orbitron',monospace;font-size:0.85rem;
                           font-weight:900;display:flex;align-items:center;justify-content:center;
                           margin:0 auto;box-shadow:0 0 12px {accent}80">
-                {step.get('step', i+1)}
+                {step_num}
               </div>
               <div style="position:absolute;top:14px;right:-12px;color:{accent};
                           font-size:1rem;font-weight:700">{connector}</div>
               <div style="color:{accent};font-size:0.65rem;font-weight:700;
                           letter-spacing:0.08em;margin-top:0.4rem;font-family:'Share Tech Mono',monospace">
-                {phase[:18]}
+                {phase}
               </div>
               {"<div style='display:inline-block;background:#1f3fff22;color:#79b8ff;border:1px solid #1f3fff50;padding:0.08rem 0.3rem;font-size:0.6rem;font-family:JetBrains Mono,monospace;margin:0.2rem 0'>" + tid + "</div>" if tid else ""}
               <div style="color:#00ff4155;font-size:0.68rem;line-height:1.4;margin-top:0.2rem">
-                {action[:60]}{"..." if len(action)>60 else ""}
+                {action_snip}
               </div>
             </div>
             """, unsafe_allow_html=True)
@@ -246,8 +253,8 @@ def score_bar(score, color):
 def stat_box(value, label, color="#00ff41", border=None):
     border = border or f"{color}25"
     return f"""<div style="border:1px solid {border};background:#000d03;padding:0.7rem;text-align:center">
-      <div style="color:{color};font-size:1.4rem;font-family:'Orbitron',monospace;font-weight:700">{value}</div>
-      <div style="color:{color}60;font-size:0.6rem;letter-spacing:0.1em;margin-top:0.2rem">{label}</div>
+      <div style="color:{color};font-size:1.4rem;font-family:'Orbitron',monospace;font-weight:700">{_esc(value)}</div>
+      <div style="color:{color}60;font-size:0.6rem;letter-spacing:0.1em;margin-top:0.2rem">{_esc(label)}</div>
     </div>"""
 
 def section_header(text):
@@ -319,12 +326,12 @@ with tab1:
                 <div style="color:{sc};font-family:'Orbitron',monospace;font-size:0.95rem;
                             font-weight:700;letter-spacing:0.2em;margin-bottom:0.35rem">{label}</div>
                 <div style="margin-bottom:0.35rem">{score_bar(score,sc)}</div>
-                <div style="color:#00ff4145;font-size:0.76rem">{result.get('danger_justification','')}</div>
+                <div style="color:#00ff4145;font-size:0.76rem">{_esc(result.get('danger_justification',''))}</div>
               </div>
               <div style="text-align:right;min-width:190px">
                 <div style="color:#00ff41;font-family:'Orbitron',monospace;font-size:0.82rem;
                             border:1px solid #00ff4130;padding:0.3rem 0.7rem;display:inline-block;margin-bottom:0.4rem">
-                  {result.get('classification','UNKNOWN')}
+                  {_esc(result.get('classification','UNKNOWN'))}
                 </div>
                 <div style="color:#00ff4135;font-size:0.62rem;font-family:'JetBrains Mono',monospace">
                   {sha256[:28]}...
@@ -342,13 +349,13 @@ with tab1:
             </div>""", unsafe_allow_html=True)
 
             # Intent
-            st.markdown(f'<div style="border-left:3px solid {sc};padding:0.6rem 1rem;background:#000d03;margin-bottom:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.2rem">// DETECTED INTENT</div><div style="color:#e0ffe8;font-size:0.88rem;line-height:1.6">{result.get("intent","N/A")}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div style="border-left:3px solid {sc};padding:0.6rem 1rem;background:#000d03;margin-bottom:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.2rem">// DETECTED INTENT</div><div style="color:#e0ffe8;font-size:0.88rem;line-height:1.6">{_esc(result.get("intent","N/A"))}</div></div>', unsafe_allow_html=True)
 
             st.markdown('<div style="border-top:1px solid #00ff4115;margin:0.5rem 0 1rem"></div>', unsafe_allow_html=True)
 
             col_a, col_b = st.columns(2)
             with col_a:
-                st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.6rem">// PLAIN ENGLISH BRIEF</div><div style="color:#c8ffd4;font-size:0.86rem;line-height:1.7">{result.get("plain_english_summary","N/A")}</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.6rem">// PLAIN ENGLISH BRIEF</div><div style="color:#c8ffd4;font-size:0.86rem;line-height:1.7">{_esc(result.get("plain_english_summary","N/A"))}</div></div>', unsafe_allow_html=True)
             with col_b:
                 st.markdown('<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.6rem">// DEOBFUSCATED OUTPUT</div>', unsafe_allow_html=True)
                 deob = result.get("deobfuscated_code","N/A")
@@ -362,7 +369,7 @@ with tab1:
             with col_m:
                 st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem;min-height:240px">{section_header("MITRE ATT&CK TECHNIQUES")}', unsafe_allow_html=True)
                 for t in techniques:
-                    st.markdown(f'<div style="margin-bottom:0.85rem;padding-bottom:0.75rem;border-bottom:1px solid #00ff4110"><span style="background:#1f3fff20;color:#79b8ff;border:1px solid #1f3fff50;padding:0.12rem 0.4rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{t.get("id","")}</span><span style="color:#e0ffe8;font-size:0.82rem">{t.get("name","")}</span><div style="color:#00ff4145;font-size:0.74rem;margin-top:0.2rem;line-height:1.4">{t.get("description","")}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="margin-bottom:0.85rem;padding-bottom:0.75rem;border-bottom:1px solid #00ff4110"><span style="background:#1f3fff20;color:#79b8ff;border:1px solid #1f3fff50;padding:0.12rem 0.4rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{_esc(t.get("id",""))}</span><span style="color:#e0ffe8;font-size:0.82rem">{_esc(t.get("name",""))}</span><div style="color:#00ff4145;font-size:0.74rem;margin-top:0.2rem;line-height:1.4">{_esc(t.get("description",""))}</div></div>', unsafe_allow_html=True)
                 if not techniques: st.markdown("<div style='color:#00ff4130;font-size:0.78rem'>// none mapped</div>", unsafe_allow_html=True)
                 st.markdown('</div>', unsafe_allow_html=True)
 
@@ -376,14 +383,14 @@ with tab1:
                         found=True
                         st.markdown(f"<div style='color:#00ff4140;font-size:0.62rem;letter-spacing:0.12em;margin:0.4rem 0 0.2rem'>{lbl}</div>", unsafe_allow_html=True)
                         for item in items:
-                            st.markdown(f'<div style="font-family:JetBrains Mono,monospace;color:#ffa657;background:#3d1f0012;border:1px solid #ffa65728;padding:0.15rem 0.4rem;font-size:0.74rem;margin-bottom:0.15rem;word-break:break-all">{item}</div>', unsafe_allow_html=True)
+                            st.markdown(f'<div style="font-family:JetBrains Mono,monospace;color:#ffa657;background:#3d1f0012;border:1px solid #ffa65728;padding:0.15rem 0.4rem;font-size:0.74rem;margin-bottom:0.15rem;word-break:break-all">{_esc(item)}</div>', unsafe_allow_html=True)
                 if not found: st.markdown("<div style='color:#00ff4130;font-size:0.78rem'>// none extracted</div>", unsafe_allow_html=True)
                 st.markdown('</div>', unsafe_allow_html=True)
 
             with col_r:
                 st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem;min-height:240px">{section_header("REMEDIATION PROTOCOL")}', unsafe_allow_html=True)
                 for i,step in enumerate(remediations,1):
-                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.75rem;padding-bottom:0.7rem;border-bottom:1px solid #00ff4110"><div style="color:#000;background:#00ff41;min-width:1.25rem;height:1.25rem;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;flex-shrink:0;margin-top:0.1rem">{i:02d}</div><div style="color:#c8ffd4;font-size:0.8rem;line-height:1.5">{step}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.75rem;padding-bottom:0.7rem;border-bottom:1px solid #00ff4110"><div style="color:#000;background:#00ff41;min-width:1.25rem;height:1.25rem;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;flex-shrink:0;margin-top:0.1rem">{i:02d}</div><div style="color:#c8ffd4;font-size:0.8rem;line-height:1.5">{_esc(step)}</div></div>', unsafe_allow_html=True)
                 st.markdown('</div>', unsafe_allow_html=True)
 
             # Attack timeline
@@ -482,14 +489,14 @@ with tab2:
               <div style="flex:1">
                 <div style="color:{sc};font-family:'Orbitron',monospace;font-size:0.95rem;font-weight:700;letter-spacing:0.2em;margin-bottom:0.35rem">{label}</div>
                 <div style="margin-bottom:0.35rem">{score_bar(score,sc)}</div>
-                <div style="color:#00ff4145;font-size:0.76rem">{result.get('attack_summary','')}</div>
+                <div style="color:#00ff4145;font-size:0.76rem">{_esc(result.get('attack_summary',''))}</div>
               </div>
               <div style="text-align:right">
                 <div style="color:#00ff41;font-family:'Orbitron',monospace;font-size:0.78rem;border:1px solid #00ff4130;padding:0.3rem 0.6rem;display:inline-block;margin-bottom:0.3rem">
-                  {result.get('input_type','UNKNOWN')}
+                  {_esc(result.get('input_type','UNKNOWN'))}
                 </div><br>
-                <div style="color:{sc}80;font-size:0.72rem;margin-top:0.2rem">Goal: {result.get('attack_goal','Unknown')}</div>
-                <div style="color:#00ff4140;font-size:0.68rem">Impact: {result.get('business_impact','Unknown')}</div>
+                <div style="color:{sc}80;font-size:0.72rem;margin-top:0.2rem">Goal: {_esc(result.get('attack_goal','Unknown'))}</div>
+                <div style="color:#00ff4140;font-size:0.68rem">Impact: {_esc(result.get('business_impact','Unknown'))}</div>
               </div>
             </div>
             """, unsafe_allow_html=True)
@@ -508,10 +515,10 @@ with tab2:
             # Plain english + target
             col_a, col_b = st.columns(2)
             with col_a:
-                st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.5rem">// EXECUTIVE THREAT BRIEF</div><div style="color:#c8ffd4;font-size:0.86rem;line-height:1.7">{result.get("plain_english","N/A")}</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.5rem">// EXECUTIVE THREAT BRIEF</div><div style="color:#c8ffd4;font-size:0.86rem;line-height:1.7">{_esc(result.get("plain_english","N/A"))}</div></div>', unsafe_allow_html=True)
             with col_b:
-                patterns_html = "".join([f'<div style="color:#ffa657;font-family:JetBrains Mono,monospace;font-size:0.75rem;background:#3d1f0012;border:1px solid #ffa65725;padding:0.15rem 0.4rem;margin-bottom:0.2rem">{p}</div>' for p in patterns]) or '<div style="color:#00ff4130;font-size:0.78rem">// none detected</div>'
-                evasion_html = "".join([f'<span style="display:inline-block;background:#ff880015;color:#ff8800;border:1px solid #ff880030;padding:0.15rem 0.45rem;font-size:0.72rem;margin:0.1rem">{e}</span>' for e in evasions])
+                patterns_html = "".join([f'<div style="color:#ffa657;font-family:JetBrains Mono,monospace;font-size:0.75rem;background:#3d1f0012;border:1px solid #ffa65725;padding:0.15rem 0.4rem;margin-bottom:0.2rem">{_esc(p)}</div>' for p in patterns]) or '<div style="color:#00ff4130;font-size:0.78rem">// none detected</div>'
+                evasion_html = "".join([f'<span style="display:inline-block;background:#ff880015;color:#ff8800;border:1px solid #ff880030;padding:0.15rem 0.45rem;font-size:0.72rem;margin:0.1rem">{_esc(e)}</span>' for e in evasions])
                 st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem"><div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin-bottom:0.5rem">// ADVERSARIAL PATTERNS</div>{patterns_html}<div style="color:#00ff4145;font-size:0.62rem;letter-spacing:0.18em;margin:0.7rem 0 0.3rem">EVASION INDICATORS</div>{evasion_html or chr(8203)}</div>', unsafe_allow_html=True)
 
             st.markdown('<div style="border-top:1px solid #00ff4115;margin:1rem 0"></div>', unsafe_allow_html=True)
@@ -523,15 +530,15 @@ with tab2:
                 for t in techniques:
                     conf = t.get("confidence","?")
                     conf_color = "#ff2020" if conf=="HIGH" else "#ff8800" if conf=="MEDIUM" else "#ffe600"
-                    st.markdown(f'<div style="margin-bottom:0.9rem;padding-bottom:0.8rem;border-bottom:1px solid #00ff4110"><span style="background:#1f6feb22;color:#58a6ff;border:1px solid #1f6feb50;padding:0.12rem 0.4rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{t.get("id","")}</span><span style="color:#e0ffe8;font-size:0.82rem">{t.get("name","")}</span><span style="float:right;color:{conf_color};font-size:0.65rem;border:1px solid {conf_color}40;padding:0.08rem 0.35rem">{conf}</span><div style="color:#00ff4145;font-size:0.74rem;margin-top:0.25rem;line-height:1.4">{t.get("description","")}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="margin-bottom:0.9rem;padding-bottom:0.8rem;border-bottom:1px solid #00ff4110"><span style="background:#1f6feb22;color:#58a6ff;border:1px solid #1f6feb50;padding:0.12rem 0.4rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{_esc(t.get("id",""))}</span><span style="color:#e0ffe8;font-size:0.82rem">{_esc(t.get("name",""))}</span><span style="float:right;color:{conf_color};font-size:0.65rem;border:1px solid {conf_color}40;padding:0.08rem 0.35rem">{_esc(conf)}</span><div style="color:#00ff4145;font-size:0.74rem;margin-top:0.25rem;line-height:1.4">{_esc(t.get("description",""))}</div></div>', unsafe_allow_html=True)
                 if not techniques: st.markdown("<div style='color:#00ff4130;font-size:0.78rem'>// no techniques mapped</div>", unsafe_allow_html=True)
                 st.markdown('</div>', unsafe_allow_html=True)
 
             with col_d:
                 st.markdown(f'<div style="border:1px solid #00ff4118;background:#000d03;padding:1rem">{section_header("DEFENSIVE COUNTERMEASURES")}', unsafe_allow_html=True)
                 for i,d in enumerate(result.get("defenses",[]),1):
-                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.7rem;padding-bottom:0.65rem;border-bottom:1px solid #00ff4110"><div style="color:#000;background:#00ff41;min-width:1.2rem;height:1.2rem;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;flex-shrink:0">{i:02d}</div><div style="color:#c8ffd4;font-size:0.78rem;line-height:1.5">{d}</div></div>', unsafe_allow_html=True)
-                st.markdown(f'<div style="margin-top:0.5rem;padding:0.5rem;background:#00007a15;border:1px solid #1f3fff30"><div style="color:#58a6ff;font-size:0.65rem;letter-spacing:0.1em;margin-bottom:0.2rem">TARGET SYSTEM</div><div style="color:#79b8ff;font-size:0.8rem">{result.get("target_system","Unknown")}</div></div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.7rem;padding-bottom:0.65rem;border-bottom:1px solid #00ff4110"><div style="color:#000;background:#00ff41;min-width:1.2rem;height:1.2rem;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;flex-shrink:0">{i:02d}</div><div style="color:#c8ffd4;font-size:0.78rem;line-height:1.5">{_esc(d)}</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div style="margin-top:0.5rem;padding:0.5rem;background:#00007a15;border:1px solid #1f3fff30"><div style="color:#58a6ff;font-size:0.65rem;letter-spacing:0.1em;margin-bottom:0.2rem">TARGET SYSTEM</div><div style="color:#79b8ff;font-size:0.8rem">{_esc(result.get("target_system","Unknown"))}</div></div></div>', unsafe_allow_html=True)
 
             # PDF export for Tab 2
             st.markdown('<div style="border-top:1px solid #00ff4115;margin:1rem 0 0.7rem"></div>', unsafe_allow_html=True)
@@ -561,7 +568,7 @@ with tab2:
                             st.markdown('<div style="border:1px solid #1f3fff30;background:#00001a;padding:1rem">', unsafe_allow_html=True)
                             st.markdown('<div style="color:#58a6ff;font-size:0.62rem;letter-spacing:0.15em;margin-bottom:0.6rem">MITRE ATT&CK TECHNIQUES (same input)</div>', unsafe_allow_html=True)
                             for t in atk_techs:
-                                st.markdown(f'<div style="margin-bottom:0.7rem;padding-bottom:0.6rem;border-bottom:1px solid #1f3fff20"><span style="background:#1f3fff22;color:#79b8ff;border:1px solid #1f3fff50;padding:0.1rem 0.35rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{t.get("id","")}</span><span style="color:#e0ffe8;font-size:0.82rem">{t.get("name","")}</span><div style="color:#79b8ff60;font-size:0.74rem;margin-top:0.2rem">{t.get("description","")}</div></div>', unsafe_allow_html=True)
+                                st.markdown(f'<div style="margin-bottom:0.7rem;padding-bottom:0.6rem;border-bottom:1px solid #1f3fff20"><span style="background:#1f3fff22;color:#79b8ff;border:1px solid #1f3fff50;padding:0.1rem 0.35rem;font-size:0.7rem;font-family:JetBrains Mono,monospace;margin-right:0.4rem">{_esc(t.get("id",""))}</span><span style="color:#e0ffe8;font-size:0.82rem">{_esc(t.get("name",""))}</span><div style="color:#79b8ff60;font-size:0.74rem;margin-top:0.2rem">{_esc(t.get("description",""))}</div></div>', unsafe_allow_html=True)
                             st.markdown(f'<div style="color:#58a6ff60;font-size:0.68rem;margin-top:0.4rem">ATT&CK: {len(atk_techs)} technique(s) &nbsp;·&nbsp; ATLAS: {atlas_count} technique(s)</div>', unsafe_allow_html=True)
                             st.markdown('</div>', unsafe_allow_html=True)
                         else:
@@ -632,15 +639,15 @@ with tab3:
                 <div style="color:{sc}80;font-size:0.6rem;letter-spacing:0.18em">WEAPON/10</div>
               </div>
               <div style="flex:1">
-                <div style="color:{sc};font-family:'Orbitron',monospace;font-size:0.85rem;font-weight:700;letter-spacing:0.15em;margin-bottom:0.3rem">{result.get('weaponization_label','UNKNOWN')}</div>
+                <div style="color:{sc};font-family:'Orbitron',monospace;font-size:0.85rem;font-weight:700;letter-spacing:0.15em;margin-bottom:0.3rem">{_esc(result.get('weaponization_label','UNKNOWN'))}</div>
                 <div style="margin-bottom:0.3rem">{score_bar(score,sc)}</div>
-                <div style="color:#ff404060;font-size:0.74rem">Most Dangerous: {result.get('most_dangerous_capability','Unknown')}</div>
+                <div style="color:#ff404060;font-size:0.74rem">Most Dangerous: {_esc(result.get('most_dangerous_capability','Unknown'))}</div>
               </div>
               <div style="text-align:right;min-width:200px">
-                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">PRIV ESC: </span><span style="color:#ffa657;font-size:0.78rem">{result.get('privilege_escalation_level','Unknown')}</span></div>
-                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">STEALTH: </span><span style="color:{sc2};font-size:0.78rem">{stealth}/10</span></div>
-                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">DETECTION: </span><span style="color:#ff8800;font-size:0.78rem">{result.get('detection_difficulty','Unknown')}</span></div>
-                <div><span style="color:#00ff4160;font-size:0.65rem">COMPLEXITY: </span><span style="color:#e0ffe8;font-size:0.78rem">{result.get('deployment_complexity','Unknown')}</span></div>
+                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">PRIV ESC: </span><span style="color:#ffa657;font-size:0.78rem">{_esc(result.get('privilege_escalation_level','Unknown'))}</span></div>
+                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">STEALTH: </span><span style="color:{sc2};font-size:0.78rem">{_esc(stealth)}/10</span></div>
+                <div style="margin-bottom:0.3rem"><span style="color:#00ff4160;font-size:0.65rem">DETECTION: </span><span style="color:#ff8800;font-size:0.78rem">{_esc(result.get('detection_difficulty','Unknown'))}</span></div>
+                <div><span style="color:#00ff4160;font-size:0.65rem">COMPLEXITY: </span><span style="color:#e0ffe8;font-size:0.78rem">{_esc(result.get('deployment_complexity','Unknown'))}</span></div>
               </div>
             </div>
             """, unsafe_allow_html=True)
@@ -661,7 +668,9 @@ with tab3:
                 active = phase.get("active",False)
                 detail = phase.get("detail","")
                 if active:
-                    cell = f'<div style="border:1px solid #ff202060;background:#ff202012;padding:0.6rem 0.5rem;text-align:center" title="{detail}"><div style="color:#ff4040;font-size:0.62rem;letter-spacing:0.08em;font-weight:700">▮ {display}</div><div style="color:#ff404070;font-size:0.58rem;margin-top:0.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{detail[:30]}</div></div>'
+                    safe_detail = _esc(detail)
+                    safe_detail_snip = _esc(str(detail)[:30])
+                    cell = f'<div style="border:1px solid #ff202060;background:#ff202012;padding:0.6rem 0.5rem;text-align:center" title="{safe_detail}"><div style="color:#ff4040;font-size:0.62rem;letter-spacing:0.08em;font-weight:700">▮ {display}</div><div style="color:#ff404070;font-size:0.58rem;margin-top:0.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{safe_detail_snip}</div></div>'
                 else:
                     cell = f'<div style="border:1px solid #00ff4115;background:#000d0310;padding:0.6rem 0.5rem;text-align:center"><div style="color:#00ff4125;font-size:0.62rem;letter-spacing:0.08em">▯ {display}</div><div style="color:#00ff4115;font-size:0.58rem;margin-top:0.2rem">inactive</div></div>'
                 grid_html += cell
@@ -680,18 +689,18 @@ with tab3:
             # Narrative + CVSS
             col_a,col_b = st.columns([3,2])
             with col_a:
-                actors = ", ".join(result.get("similar_threat_actors",[]))
-                platforms = ", ".join(result.get("target_platforms",[]))
+                actors = ", ".join(_esc(a) for a in result.get("similar_threat_actors",[]))
+                platforms = ", ".join(_esc(p) for p in result.get("target_platforms",[]))
                 st.markdown(f"""
                 <div style="border:1px solid #ff202020;background:#0d0003;padding:1rem">
                   {section_header("ATTACK NARRATIVE — HOW AN APT WOULD USE THIS")}
-                  <div style="color:#ffc8c8;font-size:0.86rem;line-height:1.7;margin-bottom:0.8rem">{result.get('attack_narrative','N/A')}</div>
+                  <div style="color:#ffc8c8;font-size:0.86rem;line-height:1.7;margin-bottom:0.8rem">{_esc(result.get('attack_narrative','N/A'))}</div>
                   <div style="border-top:1px solid #ff202015;padding-top:0.6rem;display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
                     <div><div style="color:#ff404045;font-size:0.62rem;letter-spacing:0.1em">SIMILAR ACTORS</div><div style="color:#ffa657;font-size:0.78rem;margin-top:0.15rem">{actors or 'Unknown'}</div></div>
                     <div><div style="color:#ff404045;font-size:0.62rem;letter-spacing:0.1em">TARGET PLATFORMS</div><div style="color:#ffa657;font-size:0.78rem;margin-top:0.15rem">{platforms or 'Unknown'}</div></div>
                   </div>
                   <div style="margin-top:0.7rem;padding:0.45rem 0.7rem;background:#1a0010;border:1px solid #ff202030;font-family:JetBrains Mono,monospace;font-size:0.72rem;color:#ff8080">
-                    CVSS: {result.get('cvss_vector','N/A')}
+                    CVSS: {_esc(result.get('cvss_vector','N/A'))}
                   </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -699,7 +708,7 @@ with tab3:
             with col_b:
                 st.markdown(f'<div style="border:1px solid #ff202020;background:#0d0003;padding:1rem">{section_header("DEFENSIVE COUNTERMEASURES")}', unsafe_allow_html=True)
                 for i,c in enumerate(result.get("countermeasures",[]),1):
-                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.7rem;padding-bottom:0.65rem;border-bottom:1px solid #ff202015"><div style="color:#000;background:#ff4040;min-width:1.2rem;height:1.2rem;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;flex-shrink:0">{i:02d}</div><div style="color:#ffc8c8;font-size:0.78rem;line-height:1.5">{c}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="display:flex;gap:0.5rem;margin-bottom:0.7rem;padding-bottom:0.65rem;border-bottom:1px solid #ff202015"><div style="color:#000;background:#ff4040;min-width:1.2rem;height:1.2rem;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;flex-shrink:0">{i:02d}</div><div style="color:#ffc8c8;font-size:0.78rem;line-height:1.5">{_esc(c)}</div></div>', unsafe_allow_html=True)
                 st.markdown('</div>', unsafe_allow_html=True)
 
             # Attack timeline
